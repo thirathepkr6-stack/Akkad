@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Pink Canvas - หน้าต่างสีชมพูมัลติอุปกรณ์</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@200;300;400;500;600&family=Outfit:wght@200;300;400;500&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        pinkCustom: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            300: '#fda4af',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            font-family: 'Kanit', 'Outfit', sans-serif;
+            transition: background 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            height: -webkit-fill-available;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+        }
+
+        /* Responsive Glassmorphism Cards */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 10px 30px -5px rgba(244, 63, 94, 0.15);
+        }
+
+        .glass-panel-active {
+            background: rgba(255, 255, 255, 0.55);
+            border-color: rgba(244, 63, 94, 0.4);
+        }
+
+        /* Preset Gradients */
+        .pink-gradient-1 { background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 50%, #f472b6 100%); }
+        .pink-gradient-2 { background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 50%, #fecdd3 100%); }
+        .pink-gradient-3 { background: linear-gradient(135deg, #f472b6 0%, #db2777 50%, #831843 100%); }
+        .pink-gradient-4 { background: linear-gradient(135deg, #fae8ff 0%, #f5d0fe 50%, #f0abfc 100%); }
+        .pink-gradient-5 { background: linear-gradient(135deg, #f43f5e 0%, #fb7185 50%, #fda4af 100%); }
+
+        /* Floating elements and animations */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); opacity: 0.5; }
+            50% { transform: translateY(-25px) rotate(180deg); opacity: 0.9; }
+        }
+
+        .floating-spark {
+            position: absolute;
+            pointer-events: none;
+            animation: floatSlow 7s ease-in-out infinite;
+        }
+
+        /* Touch interaction hearts */
+        .tap-heart {
+            position: absolute;
+            pointer-events: none;
+            animation: heartPop 1s ease-out forwards;
+            color: #f43f5e;
+            font-size: 1.5rem;
+            z-index: 30;
+        }
+
+        @keyframes heartPop {
+            0% { transform: translate(-50%, -50%) scale(0.3) rotate(0deg); opacity: 1; }
+            50% { transform: translate(-50%, -80px) scale(1.3) rotate(15deg); opacity: 0.8; }
+            100% { transform: translate(-50%, -120px) scale(1) rotate(-10deg); opacity: 0; }
+        }
+
+        /* Custom Drawing Canvas overlay */
+        #drawingCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        #drawingCanvas.active {
+            pointer-events: auto;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body id="mainBody" class="pink-gradient-1 relative flex flex-col justify-between items-center select-none overflow-hidden transition-all duration-700">
+
+    <!-- Interactive Drawing Layer Canvas -->
+    <canvas id="drawingCanvas"></canvas>
+
+    <!-- Background Particle Floating Container -->
+    <div id="particleContainer" class="absolute inset-0 pointer-events-none z-0"></div>
+
+    <!-- Top Header Navigation & Responsive Toolbar -->
+    <header class="w-full px-4 pt-3 pb-2 md:px-8 md:pt-6 flex justify-between items-center z-20 transition-all duration-300" id="topHeader">
+        <!-- Logo & Active Device Info Badge -->
+        <div class="flex items-center space-x-2 glass-panel px-3.5 py-1.5 md:px-5 md:py-2 rounded-full shadow-sm">
+            <span class="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-pink-500 animate-pulse"></span>
+            <span class="text-xs md:text-sm font-medium text-pink-900/80 tracking-wide">Pink Canvas</span>
+            <span id="deviceBadge" class="hidden sm:inline-block text-[10px] bg-white/50 text-pink-800 px-2 py-0.5 rounded-full font-sans uppercase tracking-wider">Multi-Device</span>
+        </div>
+
+        <!-- Top Right Quick Controls -->
+        <div class="flex items-center space-x-2 glass-panel p-1 md:p-1.5 rounded-full shadow-sm">
+            <!-- Toggle Draw Mode -->
+            <button onclick="toggleDrawMode()" id="drawBtn" title="โหมดวาดรูป (Draw Mode)" class="w-9 h-9 md:w-10 md:h-10 flex items-center justify-center rounded-full hover:bg-white/50 text-pink-800 active:scale-95 transition">
+                <i class="fa-solid fa-pen-nib text-sm md:text-base"></i>
+            </button>
+            <!-- Clear Drawing -->
+            <button onclick="clearCanvas()" id="clearDrawBtn" title="ลบเส้นวาดทั้งหมด" class="hidden w-9 h-9 md:w-10 md:h-10 flex items-center justify-center rounded-full hover:bg-white/50 text-pink-800 active:scale-95 transition">
+                <i class="fa-solid fa-eraser text-sm md:text-base"></i>
+            </button>
+            <!-- Clean Screen Mode -->
+            <button onclick="toggleCleanMode()" title="ซ่อนเครื่องมือ (Clean Screen)" class="w-9 h-9 md:w-10 md:h-10 flex items-center justify-center rounded-full hover:bg-white/50 text-pink-800 active:scale-95 transition">
+                <i class="fa-regular fa-eye text-sm md:text-base"></i>
+            </button>
+            <!-- Toggle Fullscreen -->
+            <button onclick="toggleFullscreen()" title="ขยายเต็มหน้าจอ" class="w-9 h-9 md:w-10 md:h-10 flex items-center justify-center rounded-full hover:bg-white/50 text-pink-800 active:scale-95 transition">
+                <i class="fa-solid fa-expand text-sm md:text-base" id="fullscreenIcon"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Center Main Display Area (Clock / Widget / Drawing Area) -->
+    <main class="flex-1 w-full flex flex-col items-center justify-center z-10 text-center px-4 pointer-events-none">
+        
+        <!-- Digital Clock Widget with Responsive Typography -->
+        <div id="clockWidget" class="space-y-1 md:space-y-2 transition-all duration-500 pointer-events-auto cursor-default opacity-90 hover:opacity-100">
+            <div id="timeDisplay" class="text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-light text-pink-900/80 tracking-widest drop-shadow-sm font-sans select-none">
+                00:00:00
+            </div>
+            <div id="dateDisplay" class="text-xs sm:text-sm md:text-base lg:text-lg font-medium text-pink-800/70 uppercase tracking-widest">
+                กำลังโหลด...
+            </div>
+        </div>
+
+        <!-- Drawing Tool Active Toast Banner -->
+        <div id="drawBanner" class="hidden mt-4 glass-panel px-4 py-1.5 rounded-full text-xs md:text-sm text-pink-900 font-medium pointer-events-auto animate-bounce">
+            🎨 โหมดวาดเขียนทำงานอยู่ - ใช้นิ้วมือหรือเมาส์วาดรูปได้เลย!
+        </div>
+
+        <!-- Clean Mode Esc Tip -->
+        <div id="cleanModeTip" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black/60 text-white px-6 py-3 rounded-2xl text-xs md:text-sm backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-500 z-50">
+            แตะที่ใดก็ได้ หรือกด <kbd class="px-2 py-0.5 bg-white/20 rounded">Esc</kbd> เพื่อแสดงเมนู
+        </div>
+    </main>
+
+    <!-- Bottom Floating Responsive Toolbar -->
+    <footer id="bottomToolbar" class="w-full pb-6 sm:pb-8 flex flex-col items-center z-20 transition-all duration-300 px-4">
+        <div class="glass-panel p-2 md:p-3 rounded-3xl md:rounded-full shadow-xl flex flex-wrap sm:flex-nowrap items-center justify-center gap-2 md:gap-3 max-w-lg w-full sm:w-auto">
+            
+            <!-- Color Theme Presets -->
+            <div class="flex items-center space-x-1.5 md:space-x-2 border-r border-pink-900/10 pr-2 md:pr-3">
+                <button onclick="changeTheme('pink-gradient-1', this)" class="theme-btn w-7 h-7 md:w-8 md:h-8 rounded-full bg-pink-200 border-2 border-white shadow-sm hover:scale-110 active:scale-95 transition" title="Pastel Rose"></button>
+                <button onclick="changeTheme('pink-gradient-2', this)" class="theme-btn w-7 h-7 md:w-8 md:h-8 rounded-full bg-rose-100 border-2 border-white shadow-sm hover:scale-110 active:scale-95 transition" title="Soft Blush"></button>
+                <button onclick="changeTheme('pink-gradient-4', this)" class="theme-btn w-7 h-7 md:w-8 md:h-8 rounded-full bg-fuchsia-200 border-2 border-white shadow-sm hover:scale-110 active:scale-95 transition" title="Sweet Lavender"></button>
+                <button onclick="changeTheme('pink-gradient-3', this)" class="theme-btn w-7 h-7 md:w-8 md:h-8 rounded-full bg-pink-600 border-2 border-white shadow-sm hover:scale-110 active:scale-95 transition" title="Deep Velvet"></button>
+                <button onclick="changeTheme('pink-gradient-5', this)" class="theme-btn w-7 h-7 md:w-8 md:h-8 rounded-full bg-rose-400 border-2 border-white shadow-sm hover:scale-110 active:scale-95 transition" title="Vibrant Coral"></button>
+            </div>
+
+            <!-- Custom Solid Color Picker -->
+            <label class="relative cursor-pointer w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center hover:bg-white/40 active:scale-95 transition" title="เลือกสีตามใจชอบ">
+                <i class="fa-solid fa-palette text-pink-800 text-sm md:text-base"></i>
+                <input type="color" id="customColorPicker" oninput="setCustomColor(this.value)" class="absolute opacity-0 w-0 h-0 cursor-pointer">
+            </label>
+
+            <!-- Toggle Clock -->
+            <button onclick="toggleClock()" id="clockToggleBtn" class="w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center hover:bg-white/40 text-pink-800 active:scale-95 transition" title="เปิด/ปิด นาฬิกา">
+                <i class="fa-regular fa-clock text-sm md:text-base"></i>
+            </button>
+
+            <!-- Relaxing Ambient Music Tone -->
+            <button onclick="toggleAmbientSound()" id="soundBtn" class="w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center hover:bg-white/40 text-pink-800 active:scale-95 transition" title="เสียงเพลงผ่อนคลาย">
+                <i class="fa-solid fa-volume-xmark text-sm md:text-base" id="soundIcon"></i>
+            </button>
+
+            <!-- Clean Screen Button -->
+            <button onclick="toggleCleanMode()" class="px-3.5 py-1.5 md:px-5 md:py-2 bg-pink-500/85 hover:bg-pink-600 active:scale-95 text-white rounded-full text-xs md:text-sm font-medium tracking-wide shadow-sm transition">
+                หน้าจอเปล่า
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // State Management
+        let isCleanMode = false;
+        let isClockVisible = true;
+        let isDrawMode = false;
+        let isDrawing = false;
+        let audioCtx = null;
+        let oscillator = null;
+        let gainNode = null;
+        let isPlayingSound = false;
+
+        // Touch Swipe Theme Switcher State
+        let touchStartX = 0;
+        let touchEndX = 0;
+        const themeList = ['pink-gradient-1', 'pink-gradient-2', 'pink-gradient-4', 'pink-gradient-3', 'pink-gradient-5'];
+        let currentThemeIndex = 0;
+
+        // Canvas Setup
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initClock();
+            generateParticles();
+            resizeCanvas();
+            initDeviceDetection();
+            initTouchEvents();
+        });
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+        });
+
+        // Resize Canvas to device screen size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 4;
+        }
+
+        // Clock Logic
+        function initClock() {
+            const timeDisplay = document.getElementById('timeDisplay');
+            const dateDisplay = document.getElementById('dateDisplay');
+
+            function updateTime() {
+                const now = new Date();
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                timeDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                dateDisplay.textContent = now.toLocaleDateString('th-TH', options);
+            }
+
+            updateTime();
+            setInterval(updateTime, 1000);
+        }
+
+        function toggleClock() {
+            const clock = document.getElementById('clockWidget');
+            const btn = document.getElementById('clockToggleBtn');
+            isClockVisible = !isClockVisible;
+
+            if (isClockVisible) {
+                clock.style.display = 'block';
+                btn.classList.add('bg-white/40');
+            } else {
+                clock.style.display = 'none';
+                btn.classList.remove('bg-white/40');
+            }
+        }
+
+        // Theme Switcher
+        function changeTheme(themeClass, element) {
+            const body = document.getElementById('mainBody');
+            body.removeAttribute('style');
+            body.className = `${themeClass} relative flex flex-col justify-between items-center select-none overflow-hidden transition-all duration-700`;
+            currentThemeIndex = themeList.indexOf(themeClass);
+        }
+
+        function setCustomColor(colorHex) {
+            const body = document.getElementById('mainBody');
+            body.className = "relative flex flex-col justify-between items-center select-none overflow-hidden transition-all duration-700";
+            body.style.backgroundColor = colorHex;
+        }
+
+        // Interactive Drawing Mode
+        function toggleDrawMode() {
+            isDrawMode = !isDrawMode;
+            const drawBtn = document.getElementById('drawBtn');
+            const clearBtn = document.getElementById('clearDrawBtn');
+            const drawBanner = document.getElementById('drawBanner');
+
+            if (isDrawMode) {
+                canvas.classList.add('active');
+                drawBtn.classList.add('glass-panel-active', 'text-pink-600');
+                clearBtn.classList.remove('hidden');
+                drawBanner.classList.remove('hidden');
+            } else {
+                canvas.classList.remove('active');
+                drawBtn.classList.remove('glass-panel-active', 'text-pink-600');
+                clearBtn.classList.add('hidden');
+                drawBanner.classList.add('hidden');
+            }
+        }
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Canvas Drawing Handlers (Mouse & Touch)
+        function startDrawing(e) {
+            if (!isDrawMode) return;
+            isDrawing = true;
+            draw(e);
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+            ctx.beginPath();
+        }
+
+        function draw(e) {
+            if (!isDrawing || !isDrawMode) return;
+
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            ctx.lineTo(clientX, clientY);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(clientX, clientY);
+        }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mousemove', draw);
+
+        canvas.addEventListener('touchstart', startDrawing, { passive: true });
+        canvas.addEventListener('touchend', stopDrawing);
+        canvas.addEventListener('touchmove', draw, { passive: true });
+
+        // Floating Sparkles Background
+        function generateParticles() {
+            const container = document.getElementById('particleContainer');
+            const particleCount = window.innerWidth < 768 ? 10 : 20;
+
+            for (let i = 0; i < particleCount; i++) {
+                const spark = document.createElement('div');
+                spark.className = 'floating-spark rounded-full bg-white/40 blur-[1px]';
+                
+                const size = Math.random() * 12 + 4;
+                spark.style.width = `${size}px`;
+                spark.style.height = `${size}px`;
+                spark.style.left = `${Math.random() * 100}%`;
+                spark.style.top = `${Math.random() * 100}%`;
+                spark.style.animationDelay = `${Math.random() * 8}s`;
+                spark.style.animationDuration = `${6 + Math.random() * 6}s`;
+
+                container.appendChild(spark);
+            }
+        }
+
+        // Tap/Click to Spawn Hearts
+        window.addEventListener('click', (e) => {
+            if (isDrawMode || isCleanMode || e.target.closest('button') || e.target.closest('input')) return;
+            spawnHeart(e.clientX, e.clientY);
+        });
+
+        function spawnHeart(x, y) {
+            const heart = document.createElement('i');
+            heart.className = 'fa-solid fa-heart tap-heart';
+            heart.style.left = `${x}px`;
+            heart.style.top = `${y}px`;
+            document.body.appendChild(heart);
+
+            setTimeout(() => {
+                heart.remove();
+            }, 1000);
+        }
+
+        // Touch Swipe Left / Right to Change Theme
+        function initTouchEvents() {
+            document.body.addEventListener('touchstart', (e) => {
+                if (isDrawMode) return;
+                touchStartX = e.changedTouches[0].screenX;
+            }, { passive: true });
+
+            document.body.addEventListener('touchend', (e) => {
+                if (isDrawMode) return;
+                touchEndX = e.changedTouches[0].screenX;
+                handleSwipe();
+            }, { passive: true });
+        }
+
+        function handleSwipe() {
+            const swipeThreshold = 80;
+            if (touchEndX < touchStartX - swipeThreshold) {
+                // Swipe Left -> Next Theme
+                currentThemeIndex = (currentThemeIndex + 1) % themeList.length;
+                changeTheme(themeList[currentThemeIndex]);
+            }
+            if (touchEndX > touchStartX + swipeThreshold) {
+                // Swipe Right -> Previous Theme
+                currentThemeIndex = (currentThemeIndex - 1 + themeList.length) % themeList.length;
+                changeTheme(themeList[currentThemeIndex]);
+            }
+        }
+
+        // Clean Mode Screen Handler
+        function toggleCleanMode() {
+            isCleanMode = !isCleanMode;
+            const topHeader = document.getElementById('topHeader');
+            const bottomToolbar = document.getElementById('bottomToolbar');
+            const tip = document.getElementById('cleanModeTip');
+
+            if (isCleanMode) {
+                topHeader.style.opacity = '0';
+                topHeader.style.pointerEvents = 'none';
+                bottomToolbar.style.opacity = '0';
+                bottomToolbar.style.pointerEvents = 'none';
+
+                tip.style.opacity = '1';
+                setTimeout(() => {
+                    tip.style.opacity = '0';
+                }, 2500);
+            } else {
+                topHeader.style.opacity = '1';
+                topHeader.style.pointerEvents = 'auto';
+                bottomToolbar.style.opacity = '1';
+                bottomToolbar.style.pointerEvents = 'auto';
+            }
+        }
+
+        // Click to Exit Clean Mode
+        document.body.addEventListener('click', (e) => {
+            if (isCleanMode && !e.target.closest('button')) {
+                toggleCleanMode();
+            }
+        });
+
+        // Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isCleanMode) toggleCleanMode();
+            if (e.key === 'd' || e.key === 'D') toggleDrawMode();
+            if (e.key === 't' || e.key === 'T') {
+                currentThemeIndex = (currentThemeIndex + 1) % themeList.length;
+                changeTheme(themeList[currentThemeIndex]);
+            }
+            if (e.code === 'Space' && !e.target.matches('input, button')) {
+                e.preventDefault();
+                toggleAmbientSound();
+            }
+        });
+
+        // Fullscreen Toggle
+        function toggleFullscreen() {
+            const icon = document.getElementById('fullscreenIcon');
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+                icon.className = 'fa-solid fa-compress text-sm md:text-base';
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                    icon.className = 'fa-solid fa-expand text-sm md:text-base';
+                }
+            }
+        }
+
+        // Ambient Warm Audio Generator
+        function toggleAmbientSound() {
+            const icon = document.getElementById('soundIcon');
+            
+            if (!isPlayingSound) {
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    oscillator = audioCtx.createOscillator();
+                    gainNode = audioCtx.createGain();
+
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(216, audioCtx.currentTime);
+                    
+                    gainNode.gain.setValueAtTime(0.001, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.05, audioCtx.currentTime + 3);
+
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    
+                    oscillator.start();
+                    isPlayingSound = true;
+                    icon.className = 'fa-solid fa-volume-high text-pink-600 animate-pulse text-sm md:text-base';
+                } catch (e) {
+                    console.log('Audio error:', e);
+                }
+            } else {
+                if (gainNode && audioCtx) {
+                    gainNode.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 1);
+                    setTimeout(() => {
+                        oscillator.stop();
+                        audioCtx.close();
+                        isPlayingSound = false;
+                        icon.className = 'fa-solid fa-volume-xmark text-sm md:text-base';
+                    }, 1000);
+                }
+            }
+        }
+
+        // Detect device type badge
+        function initDeviceDetection() {
+            const badge = document.getElementById('deviceBadge');
+            const width = window.innerWidth;
+            if (width < 640) {
+                badge.textContent = 'Mobile';
+            } else if (width < 1024) {
+                badge.textContent = 'Tablet / iPad';
+            } else {
+                badge.textContent = 'Desktop';
+            }
+        }
+    </script>
+</body>
+</html>
